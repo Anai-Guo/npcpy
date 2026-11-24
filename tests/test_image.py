@@ -263,3 +263,24 @@ def test_compress_image_different_formats():
         print("Different format test skipped - PIL not available")
     except Exception as e:
         print(f"Different format test failed: {e}")
+
+
+def test_compress_image_palette_and_la_modes():
+    """compress_image must not crash on palette ('P') or grayscale+alpha ('LA')
+    PNGs; both are valid inputs but cannot be saved directly as JPEG."""
+    pytest = __import__("pytest")
+    Image = pytest.importorskip("PIL.Image")
+    import io
+
+    for mode in ("P", "LA"):
+        img = Image.new(mode, (1200, 800))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+
+        compressed_bytes = compress_image(buf.getvalue(), max_size=(800, 600))
+
+        assert isinstance(compressed_bytes, bytes) and compressed_bytes
+        out = Image.open(io.BytesIO(compressed_bytes))
+        assert out.format == "JPEG"
+        assert out.mode == "RGB"
+        assert out.size[0] <= 800 and out.size[1] <= 600
